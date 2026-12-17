@@ -92,7 +92,7 @@ TrackIt is a comprehensive personal finance management platform that helps users
 - **MongoDB** (local or cloud instance)
 - **API Keys** (optional but recommended):
   - OpenAI API key (for AI assistant)
-  - SendGrid API key (for email)
+  - SendGrid API key with **Mail Send** permission, plus a verified **Single Sender** address (for email)
   - Google OAuth credentials (for Google sign-in)
 
 ### Installation
@@ -128,15 +128,24 @@ TrackIt is a comprehensive personal finance management platform that helps users
    JWT_SECRET=your-secret-key-here
    CLIENT_URL=http://localhost:5173
    SENDGRID_API_KEY=your-sendgrid-api-key
+   SENDGRID_FROM_EMAIL=you@gmail.com
+   SENDGRID_FROM_NAME=YourApp
 
    # Optional
    OPENAI_API_KEY=your-openai-api-key
-   EMAIL_FROM=noreply@trackit.com
+   SENDGRID_RETRY_ATTEMPTS=2
+   SENDGRID_RETRY_BACKOFF_MS=350
+   SENDGRID_REQUEST_TIMEOUT_MS=10000
+   ALLOW_EMAIL_CONSOLE_FALLBACK=false
    GOOGLE_CLIENT_ID=your-google-client-id
    GOOGLE_CLIENT_SECRET=your-google-client-secret
    NODE_ENV=development
    PORT=5000
    ```
+
+   > SendGrid requires a verified sender: create a free account, verify a **Single Sender** (a Gmail address works — no domain needed), then create an API key scoped to **Mail Send**. `SENDGRID_FROM_EMAIL` must match that verified sender.
+   >
+   > For local development without SendGrid credentials, set `ALLOW_EMAIL_CONSOLE_FALLBACK=true` (ignored in production) to print OTPs to the server console instead of sending them. In that mode the SendGrid variables are not required at startup. Restart the server after changing any environment variable.
 
    Create a `.env` file in the `client` directory (if needed):
 

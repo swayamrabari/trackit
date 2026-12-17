@@ -32,9 +32,23 @@ const format = winston.format.combine(
 const consoleFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.colorize({ all: true }),
-  winston.format.printf(
-    (info) => `${info.timestamp} ${info.level}: ${info.message}${info.stack ? '\n' + info.stack : ''}`
-  )
+  winston.format.printf((info) => {
+    const { timestamp, level, message, stack, ...rest } = info;
+    const meta = {};
+    for (const key of Object.keys(rest)) {
+      if (key === 'splat') continue;
+      meta[key] = rest[key];
+    }
+    let metaText = '';
+    if (Object.keys(meta).length > 0) {
+      try {
+        metaText = ` ${JSON.stringify(meta)}`;
+      } catch {
+        metaText = ` ${String(meta)}`;
+      }
+    }
+    return `${timestamp} ${level}: ${message}${metaText}${stack ? '\n' + stack : ''}`;
+  })
 );
 
 // Determine log level based on environment
