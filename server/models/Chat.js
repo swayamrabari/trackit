@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 const messageSchema = new mongoose.Schema({
   id: { type: String, required: true },
   role: { type: String, enum: ['user', 'assistant', 'thinking'], required: true },
-  content: { type: String, required: true },
+  // Assistant/thinking placeholder messages are saved with empty content while streaming.
+  content: { type: String, default: '' },
   timestamp: { type: Date, required: true },
 });
 

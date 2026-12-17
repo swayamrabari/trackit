@@ -5,6 +5,7 @@ const connectDB = require('./config/db');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const logger = require('./utils/logger');
+const { logEmailProviderStatus } = require('./utils/email.service');
 const requestLogger = require('./middleware/requestLogger');
 const User = require('./models/User');
 const Entry = require('./models/Entries');
@@ -17,17 +18,26 @@ const {
 require('dotenv').config();
 
 // Validate required environment variables
+const consoleEmailFallback =
+  process.env.ALLOW_EMAIL_CONSOLE_FALLBACK === 'true' &&
+  process.env.NODE_ENV !== 'production';
+
 const requiredEnvVars = [
   'MONGOURI',
   'JWT_SECRET',
   'CLIENT_URL',
-  'BREVO_API_KEY',
 ];
+
+if (!consoleEmailFallback) {
+  requiredEnvVars.push(
+    'SENDGRID_API_KEY',
+    'SENDGRID_FROM_EMAIL',
+    'SENDGRID_FROM_NAME'
+  );
+}
 
 const optionalEnvVars = [
   'OPENAI_API_KEY',
-  'BREVO_SENDER_EMAIL',
-  'BREVO_SENDER_NAME',
   'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
 ];
@@ -53,6 +63,9 @@ if (missingOptional.length > 0 && process.env.NODE_ENV === 'production') {
 setupProcessErrorHandlers();
 
 const app = express();
+
+// Trust Render's proxy so rate limiters key on the client IP, not the proxy IP
+app.set('trust proxy', 1);
 
 // Security middleware
 app.use(
@@ -126,7 +139,16 @@ const limiter = rateLimit({
   message: { message: 'Too many requests. Please try again later.' },
 });
 app.use(limiter);
-app.use('/api/auth', require('./routes/auth'));
+
+// Stricter limit for authentication endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: {
+    message: 'Too many authentication attempts. Please try again in 15 minutes.',
+  },
+});
+app.use('/api/auth', authLimiter, require('./routes/auth'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/entries', require('./routes/entries'));
 app.use('/api/budgets', require('./routes/budgets'));
@@ -169,6 +191,7 @@ const cleanupExpiredDemos = async () => {
 // Connect to database and start server
 const startServer = async () => {
   try {
+    logEmailProviderStatus();
     await connectDB();
     await cleanupExpiredDemos();
     setInterval(cleanupExpiredDemos, 6 * 60 * 60 * 1000);

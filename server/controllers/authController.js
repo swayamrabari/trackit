@@ -5,8 +5,10 @@ const logger = require('../utils/logger');
 const PendingUser = require('../models/PendingUser');
 const User = require('../models/User');
 const PasswordReset = require('../models/PasswordReset');
-const sendOtpMail = require('../utils/sendOtpMail');
-const sendPasswordResetMail = require('../utils/sendPasswordResetMail');
+const {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+} = require('../utils/email.service');
 const generateToken = require('../utils/generateToken');
 const seedDemoData = require('../scripts/seedDemoData');
 
@@ -65,7 +67,7 @@ exports.registerUser = async (req, res) => {
       otpExpires,
     });
 
-    await sendOtpMail(email, otp);
+    await sendVerificationEmail(email, name, otp);
 
     res.status(200).json({ message: 'OTP sent to email' });
   } catch (error) {
@@ -77,7 +79,7 @@ exports.registerUser = async (req, res) => {
 exports.verifyOtp = async (req, res) => {
   try {
     const { email, otp } = req.body;
-    const pendingUser = await PendingUser.findOne({ email });
+    const pendingUser = await PendingUser.findOne({ email }).select('+otp');
     if (!pendingUser) {
       return res.status(400).json({ message: 'No pending registration found' });
     }
@@ -136,7 +138,7 @@ exports.resendOtp = async (req, res) => {
     pendingUser.otp = hashedOtp;
     pendingUser.otpExpires = otpExpires;
     await pendingUser.save();
-    await sendOtpMail(email, otp);
+    await sendVerificationEmail(email, pendingUser.name, otp);
 
     res.status(200).json({ message: 'New OTP resent to email' });
   } catch (error) {
@@ -356,7 +358,7 @@ exports.forgotPassword = async (req, res) => {
 
     // Send email to existing user
     try {
-      await sendPasswordResetMail(user.email, otp, 'forgot-password');
+      await sendPasswordResetEmail(user.email, user.name, otp, 'forgot-password');
       logger.info('Password reset OTP sent', { email: user.email });
       res.status(200).json({ message: 'OTP sent to your email successfully' });
     } catch (emailError) {
@@ -395,7 +397,7 @@ exports.verifyPasswordResetOtp = async (req, res) => {
       email: user.email,
       type: 'forgot-password',
       verified: false,
-    });
+    }).select('+otp');
 
     if (!passwordReset) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });

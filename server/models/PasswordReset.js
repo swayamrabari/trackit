@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const passwordResetSchema = new mongoose.Schema({
   email: { type: String, required: true, index: true },
-  otp: { type: String, required: true },
+  otp: { type: String, required: true, select: false },
   otpExpires: { type: Date, required: true },
   type: { 
     type: String, 
@@ -12,6 +12,14 @@ const passwordResetSchema = new mongoose.Schema({
   },
   verified: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
+});
+
+passwordResetSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    delete ret.otp;
+    delete ret.otpExpires;
+    return ret;
+  },
 });
 
 // Index for automatic expiration cleanup
